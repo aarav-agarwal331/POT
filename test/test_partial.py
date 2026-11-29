@@ -84,6 +84,50 @@ def test_entropic_partial_wasserstein_sinkhorn_log_float_m(nx):
     np.testing.assert_allclose(nx.to_numpy(nx.sum(G)), 0.5, atol=1e-7)
 
 
+def test_partial_full_mass_with_rounding(nx):
+    # ot.unif(6) sums to 1 - 1e-16, so m=1 used to be rejected as infeasible
+    n = 6
+    rng = np.random.RandomState(0)
+    x = rng.randn(n, 2)
+    M = ot.dist(x, x[::-1])
+    p = ot.unif(n)
+    assert p.sum() < 1
+    p, M = nx.from_numpy(p, M)
+
+    w_emd = nx.to_numpy(ot.emd2(p, p, M))
+
+    G = ot.partial.partial_wasserstein(p, p, M, m=1.0)
+    np.testing.assert_allclose(nx.to_numpy(nx.sum(G)), 1.0, atol=1e-12)
+    w = ot.partial.partial_wasserstein2(p, p, M, m=1.0)
+    np.testing.assert_allclose(nx.to_numpy(w), w_emd, atol=1e-10)
+
+    for method in ["sinkhorn", "sinkhorn_log"]:
+        G = ot.partial.entropic_partial_wasserstein(p, p, M, reg=1, m=1.0, method=method)
+        assert np.isfinite(nx.to_numpy(G)).all()
+
+    # masses clearly above min(|a|_1, |b|_1) are still rejected
+    with pytest.raises(ValueError):
+        ot.partial.partial_wasserstein(p, p, M, m=1.0 + 1e-6)
+    with pytest.raises(ValueError):
+        ot.partial.entropic_partial_wasserstein(p, p, M, reg=1, m=1.0 + 1e-6)
+
+
+def test_partial_gromov_full_mass_with_rounding():
+    n = 6
+    rng = np.random.RandomState(0)
+    x = rng.randn(n, 2)
+    C = ot.dist(x, x)
+    p = ot.unif(n)
+    assert p.sum() < 1
+
+    G = ot.partial.partial_gromov_wasserstein(C, C, p, p, m=1.0)
+    np.testing.assert_allclose(G.sum(), 1.0, atol=1e-10)
+    G = ot.partial.entropic_partial_gromov_wasserstein(C, C, p, p, reg=1, m=1.0)
+    assert np.isfinite(G).all()
+    with pytest.raises(ValueError):
+        ot.partial.partial_gromov_wasserstein(C, C, p, p, m=1.0 + 1e-6)
+
+
 def test_partial_wasserstein_lagrange():
     n_samples = 20  # nb samples (gaussian)
     n_noise = 20  # nb of samples (noise)

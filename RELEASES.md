@@ -22,6 +22,8 @@
 
 #### Closed issues
 
+- Fix the partial OT solvers rejecting `m=min(|a|_1, |b|_1)` (for example `m=1` with `a=ot.unif(6)`) when the weights sum to slightly less than that value because of floating-point rounding. A mass that exceeds it by no more than the rounding error of the sums is now set to it (PR #XXX)
+- Fix `ot.partial.entropic_partial_wasserstein(..., method="sinkhorn_log")` raising `TypeError` on torch when `m` is a Python float (PR #XXX)
 - Fix dead links in the README (three example gallery pages and the reference [39]), the user guide and the contributing guide (PR #928)
 - Fix ordinary JAX gradients for dense `ot.emd2` and preserve the magnitude and higher-order dependence of gradients supplied to `JaxBackend.set_gradients`, including the envelope gradients in `ot.solve` (Issue #625)
 - Fix `ot.semidiscrete_wasserstein2_unif_circle` pairing sorted sample locations with unsorted weights, which broke permutation and rotation invariance for nonuniform weights (Issue #921)

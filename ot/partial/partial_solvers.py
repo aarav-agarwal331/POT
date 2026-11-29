@@ -17,6 +17,37 @@ import warnings
 # License: MIT License
 
 
+def _check_transported_mass(m, a, b):
+    r"""Check that the transported mass :math:`m` is feasible for :math:`a, b`.
+
+    The mass must satisfy :math:`0 \leq m \leq \min(\|a\|_1, \|b\|_1)`.
+    The sums are computed in floating point, so weights built as ``ot.unif(n)``
+    or ``a / a.sum()`` can sum to slightly less than 1 and wrongly reject
+    ``m=1``. A value of ``m`` that exceeds the smaller total mass by no more than
+    the accumulated rounding error of the sums (``max(len(a), len(b))`` times
+    the machine epsilon of their dtype, relative to the mass) is set to that
+    total mass. Larger values still raise an error.
+
+    Returns the (possibly adjusted) mass.
+    """
+    nx = get_backend(a, b)
+    max_mass = nx.min(nx.stack((nx.sum(a), nx.sum(b))))
+    if m < 0:
+        raise ValueError("Problem infeasible. Parameter m should be greater than 0.")
+    if m > max_mass:
+        dtype = nx.to_numpy(max_mass).dtype
+        if not np.issubdtype(dtype, np.floating):
+            dtype = np.float64
+        rtol = max(len(a), len(b), 1) * np.finfo(dtype).eps
+        if m > max_mass * (1 + rtol):
+            raise ValueError(
+                "Problem infeasible. Parameter m should lower or"
+                " equal than min(|a|_1, |b|_1)."
+            )
+        m = nx.to_numpy(max_mass).item()
+    return m
+
+
 def partial_wasserstein_lagrange(
     a, b, M, reg_m=None, nb_dummies=1, log=False, **kwargs
 ):
@@ -287,13 +318,7 @@ def partial_wasserstein(a, b, M, m=None, nb_dummies=1, log=False, **kwargs):
 
     if m is None:
         return partial_wasserstein_lagrange(a, b, M, log=log, **kwargs)
-    elif m < 0:
-        raise ValueError("Problem infeasible. Parameter m should be greater than 0.")
-    elif m > nx.min(nx.stack((nx.sum(a), nx.sum(b)))):
-        raise ValueError(
-            "Problem infeasible. Parameter m should lower or"
-            " equal than min(|a|_1, |b|_1)."
-        )
+    m = _check_transported_mass(m, a, b)
 
     b_extension = nx.ones(nb_dummies, type_as=b) * (nx.sum(a) - m) / nb_dummies
     b_extended = nx.concatenate((b, b_extension))
@@ -592,13 +617,7 @@ def _entropic_partial_wasserstein_sinkhorn(
 
     if m is None:
         m = nx.min(nx.stack((nx.sum(a), nx.sum(b)))) * 1.0
-    if m < 0:
-        raise ValueError("Problem infeasible. Parameter m should be greater than 0.")
-    if m > nx.min(nx.stack((nx.sum(a), nx.sum(b)))):
-        raise ValueError(
-            "Problem infeasible. Parameter m should lower or"
-            " equal than min(|a|_1, |b|_1)."
-        )
+    m = _check_transported_mass(m, a, b)
 
     log_e = {"err": []}
 
@@ -761,13 +780,7 @@ def entropic_partial_wasserstein_logscale(
 
     if m is None:
         m = nx.min(nx.stack((nx.sum(a), nx.sum(b)))) * 1.0
-    if m < 0:
-        raise ValueError("Problem infeasible. Parameter m should be greater than 0.")
-    if m > nx.min(nx.stack((nx.sum(a), nx.sum(b)))):
-        raise ValueError(
-            "Problem infeasible. Parameter m should lower or"
-            " equal than min(|a|_1, |b|_1)."
-        )
+    m = _check_transported_mass(m, a, b)
 
     log_e = {"err": []}
 
@@ -1019,13 +1032,8 @@ def partial_gromov_wasserstein(
 
     if m is None:
         m = np.min((np.sum(p), np.sum(q)))
-    elif m < 0:
-        raise ValueError("Problem infeasible. Parameter m should be greater than 0.")
-    elif m > np.min((np.sum(p), np.sum(q))):
-        raise ValueError(
-            "Problem infeasible. Parameter m should lower or"
-            " equal than min(|a|_1, |b|_1)."
-        )
+    else:
+        m = _check_transported_mass(m, p, q)
 
     if G0 is None:
         G0 = (
@@ -1371,13 +1379,8 @@ def entropic_partial_gromov_wasserstein(
 
     if m is None:
         m = np.min((np.sum(p), np.sum(q)))
-    elif m < 0:
-        raise ValueError("Problem infeasible. Parameter m should be greater than 0.")
-    elif m > np.min((np.sum(p), np.sum(q))):
-        raise ValueError(
-            "Problem infeasible. Parameter m should lower or"
-            " equal than min(|a|_1, |b|_1)."
-        )
+    else:
+        m = _check_transported_mass(m, p, q)
 
     cpt = 0
     err = 1
