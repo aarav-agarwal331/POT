@@ -771,8 +771,11 @@ def entropic_partial_wasserstein_logscale(
 
     log_e = {"err": []}
 
+    # m can be a Python float, which backends like torch cannot take the log of
+    log_m = nx.log(nx.ones(1, type_as=M) * m)[0]
+
     LK = -M / reg
-    LK = LK + nx.log(m) - nx.logsumexp(LK)
+    LK = LK + log_m - nx.logsumexp(LK)
 
     err, cpt = 1, 0
 
@@ -791,7 +794,7 @@ def entropic_partial_wasserstein_logscale(
         Lq2 = Lq2 + LK1prev - LK2
         LK2prev = LK2
         LK2 = LK2 + Lq3
-        LK = LK2 + nx.log(m) - nx.logsumexp(LK2)
+        LK = LK2 + log_m - nx.logsumexp(LK2)
         Lq3 = Lq3 + LK2prev - LK
 
         if nx.any(nx.isnan(LK)) or nx.any(nx.isinf(LK)):

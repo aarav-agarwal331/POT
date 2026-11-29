@@ -65,6 +65,25 @@ def test_raise_errors():
         ot.partial.partial_wasserstein_1d(xs_2d, xt_2d)
 
 
+def test_entropic_partial_wasserstein_sinkhorn_log_float_m(nx):
+    # a Python float m used to crash the log-domain solver on torch
+    n = 5
+    rng = np.random.RandomState(0)
+    x = rng.randn(n, 2)
+    M = ot.dist(x, x[::-1])
+    p = ot.unif(n)
+    G0 = ot.partial.entropic_partial_wasserstein(
+        p, p, M, reg=1, m=0.5, method="sinkhorn_log"
+    )
+
+    pb, Mb = nx.from_numpy(p, M)
+    G = ot.partial.entropic_partial_wasserstein(
+        pb, pb, Mb, reg=1, m=0.5, method="sinkhorn_log"
+    )
+    np.testing.assert_allclose(nx.to_numpy(G), G0, atol=1e-7)
+    np.testing.assert_allclose(nx.to_numpy(nx.sum(G)), 0.5, atol=1e-7)
+
+
 def test_partial_wasserstein_lagrange():
     n_samples = 20  # nb samples (gaussian)
     n_noise = 20  # nb of samples (noise)
